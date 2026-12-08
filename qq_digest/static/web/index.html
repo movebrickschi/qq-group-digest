@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="qqdigest-csrf" content="__QQDIGEST_CSRF__" />
+<title>QQ 群聊摘要</title>
+<link rel="stylesheet" href="/assets/app.css" />
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <header>
+      <!-- 挂在标题旁边而不是塞进统计卡：这一屏的消息数、活跃群、摘要全都属于某一个
+           账号，得先看见是谁，下面的数字才有意义。 -->
+      <div class="hero-title">
+        <h1>QQ 群聊摘要</h1>
+        <span class="account-badge" id="accountBadge">
+          <span class="account-avatar" aria-hidden="true">Q</span>
+          <span class="account-text">
+            <span class="account-label">当前账号</span>
+            <span class="account-uin" id="accountUin" aria-live="polite">加载中…</span>
+          </span>
+        </span>
+      </div>
+      <p>查看入库消息，点击按钮生成群聊摘要。</p>
+    </header>
+    <div class="row hero-actions">
+      <!-- 配置类的东西都收进右侧抽屉，这一屏只留看数据和跑总结的按钮。 -->
+      <button class="btn secondary icon-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDrawer">
+        <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="3.4" />
+          <path d="M12 2.4v2.6M12 19v2.6M21.6 12H19M5 12H2.4M18.8 5.2 17 7M7 17l-1.8 1.8M18.8 18.8 17 17M7 7 5.2 5.2" />
+        </svg>
+        设置
+        <span class="settings-alert" id="settingsAlert" hidden></span>
+        <span class="sr-only" id="settingsAlertText"></span>
+      </button>
+      <!-- 全站只此一颗刷新：统计、报告、历史、活跃群、账号榜一把全刷。原来历史面板
+           和账号榜里还各有一颗「刷新」，三颗同名按钮各刷各的，没人分得清作用域。 -->
+      <button class="btn secondary" id="refreshBtn" type="button">全部刷新</button>
+      <button class="btn" id="digestBtn" type="button">开始总结</button>
+      <!-- 手动触发跟随 schedule.source（需求 9.7），所以按钮旁把它写出来 -->
+      <span class="empty digest-source" id="digestSource">数据源：-</span>
+      <!-- 当前摘要后端（本地 Ollama / 云端 API）+ 模型，来自 /api/status。 -->
+      <span class="empty digest-source" id="digestBackend">后端：-</span>
+    </div>
+  </div>
+
+  <div class="status" id="jobStatus">就绪</div>
+
+  <section class="grid">
+    <article class="card">
+      <div class="label">库内消息</div>
+      <div class="value" id="statMessages">-</div>
+    </article>
+    <article class="card">
+      <div class="label">涉及群数</div>
+      <div class="value" id="statGroups">-</div>
+    </article>
+    <article class="card">
+      <div class="label">回看窗口</div>
+      <div class="value" id="statLookback">-</div>
+    </article>
+  </section>
+
+  <nav class="workspace-tabs" role="tablist" aria-label="控制台功能">
+    <button class="workspace-tab active" id="tab-digest" type="button" role="tab" aria-selected="true" aria-controls="panel-digest" data-workspace-tab="digest">
+      <span class="tab-title">摘要与历史</span>
+      <span class="tab-meta" id="digestTabMeta">加载历史记录…</span>
+    </button>
+    <button class="workspace-tab" id="tab-groups" type="button" role="tab" aria-selected="false" aria-controls="panel-groups" data-workspace-tab="groups" tabindex="-1">
+      <span class="tab-title">活跃群</span>
+      <span class="tab-meta" id="groupsTabMeta">加载活跃群…</span>
+    </button>
+    <button class="workspace-tab" id="tab-accounts" type="button" role="tab" aria-selected="false" aria-controls="panel-accounts" data-workspace-tab="accounts" tabindex="-1">
+      <span class="tab-title">账号榜</span>
+      <span class="tab-meta" id="accountsTabMeta">按发言者排名</span>
+    </button>
+  </nav>
+
+  <div class="workspace-panels">
+    <section class="workspace-panel" id="panel-digest" role="tabpanel" aria-labelledby="tab-digest" data-workspace-panel="digest">
+      <div class="history-workspace" aria-label="总结历史与报告详情">
+        <aside class="card history-panel">
+          <div class="history-head">
+            <div>
+              <div class="label">总结历史 <span id="historyCount"></span></div>
+              <div class="empty">选择一份记录，右侧立即查看。</div>
+            </div>
+          </div>
+          <div class="history-list" id="historyList" aria-live="polite">
+            <p class="empty">加载中…</p>
+          </div>
+        </aside>
+
+        <section class="card report-panel" id="reportPanel">
+          <div class="report-head">
+            <div>
+              <div class="label"><span id="reportTitle">最新报告</span> <span id="reportMeta"></span></div>
+              <div class="empty">历史列表与报告内容可分别滚动。</div>
+            </div>
+            <button class="btn secondary compact" id="latestReportBtn" type="button" hidden>回到最新</button>
+          </div>
+          <div class="report-scroll" id="reportBody" tabindex="0"><p class="empty">暂无报告。点击「开始总结」生成。</p></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="workspace-panel" id="panel-groups" role="tabpanel" aria-labelledby="tab-groups" data-workspace-panel="groups" hidden>
+      <section class="card groups-card">
+        <div class="history-head">
+          <div>
+            <div class="label">时间窗内活跃群</div>
+            <div class="empty">查看当前回看窗口内有消息的群聊。</div>
+          </div>
+        </div>
+        <div class="groups-table-scroll" id="groupTable"><p class="empty">加载中…</p></div>
+      </section>
+    </section>
+
+    <section class="workspace-panel" id="panel-accounts" role="tabpanel" aria-labelledby="tab-accounts" data-workspace-panel="accounts" hidden>
+      <div class="accounts-workspace" aria-label="账号排行与订单查询">
+        <section class="card accounts-panel">
+          <div class="history-head">
+            <div>
+              <div class="label">QQ 账号排行 <span id="accountsCount"></span></div>
+              <div class="empty" id="accountsWindowHint">回看窗口内发过言的账号，跨所有群统计。</div>
+            </div>
+            <div class="row accounts-actions">
+              <div class="sort-switch" role="group" aria-label="排名方式">
+                <button class="sort-option active" type="button" data-sender-sort="count" aria-pressed="true">聊天最多</button>
+                <button class="sort-option" type="button" data-sender-sort="latest" aria-pressed="false">最新</button>
+              </div>
+            </div>
+          </div>
+          <div class="accounts-table-scroll" id="accountsTable" aria-live="polite"><p class="empty">加载中…</p></div>
+        </section>
+
+        <aside class="card lookup-panel">
+          <div class="label">链动小铺订单查询</div>
+          <p class="empty">用已买到的卡密／激活码查订单。点开后是一个独立窗口，登录态和这里互不相干。</p>
+          <button class="btn" id="orderLookupBtn" type="button">打开订单查询</button>
+          <p class="status" id="orderLookupHint" role="status" aria-live="polite"></p>
+          <ul class="lookup-notes">
+            <li>在左边点某个 QQ 号，可以选按账号还是按 QQ 邮箱查。</li>
+            <li>选中后会自动识别验证码并查询订单，结果直接显示在查单窗口。</li>
+            <li>自动识别失败时仍可在查单窗口里手动过验证码。</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 设置抽屉：改配置的入口只有这一个，往后新增的配置也往里加一个 section 就行。
+       放在页签面板外面，跟 contactDialog 同理——面板一 hidden 就是 display:none，
+       里面的 dialog 连顶层都上不去。 -->
+  <dialog class="settings-drawer" id="settingsDrawer" aria-labelledby="settingsDrawerTitle">
+    <div class="settings-drawer-head">
+      <div>
+        <h2 class="settings-drawer-title" id="settingsDrawerTitle">设置</h2>
+        <p class="empty">这里的改动都写进 config.yaml，保存后当场生效，不用重启。</p>
+      </div>
+      <button class="icon-btn ghost" id="settingsCloseBtn" type="button" aria-label="关闭设置" autofocus>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="settings-drawer-body">
+      <!-- 左侧一列分类，右侧只显示选中的那一节。配置越加越多时，竖着堆成一长条
+           就再也找不到东西了。 -->
+      <nav class="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">
+        <button class="settings-nav-item active" type="button" role="tab" id="settings-tab-schedule" aria-selected="true" aria-controls="scheduleCard" data-settings-tab="schedule">
+          <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.4" />
+            <path d="M12 7.2V12l3.2 2" />
+          </svg>
+          <span class="settings-nav-label">定时总结</span>
+          <span class="settings-nav-alert" hidden></span>
+        </button>
+        <button class="settings-nav-item" type="button" role="tab" id="settings-tab-prompt" aria-selected="false" aria-controls="promptCard" data-settings-tab="prompt" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M20 14.4a2.4 2.4 0 0 1-2.4 2.4H8.8L4 20.4V5.6A2.4 2.4 0 0 1 6.4 3.2h11.2A2.4 2.4 0 0 1 20 5.6z" />
+            <path d="M8.4 8.6h7.2M8.4 12.2h4.8" />
+          </svg>
+          <span class="settings-nav-label">总结提示词</span>
+          <span class="settings-nav-alert" hidden></span>
+        </button>
+        <button class="settings-nav-item" type="button" role="tab" id="settings-tab-scope" aria-selected="false" aria-controls="scopeCard" data-settings-tab="scope" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M3.6 7.2h16.8M3.6 12h16.8M3.6 16.8h16.8" />
+            <circle cx="8.4" cy="7.2" r="2" fill="currentColor" stroke="none" />
+            <circle cx="15.6" cy="12" r="2" fill="currentColor" stroke="none" />
+            <circle cx="10.8" cy="16.8" r="2" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="settings-nav-label">摘要范围</span>
+          <span class="settings-nav-alert" hidden></span>
+        </button>
+        <button class="settings-nav-item" type="button" role="tab" id="settings-tab-llm" aria-selected="false" aria-controls="llmCard" data-settings-tab="llm" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="7.2" y="7.2" width="9.6" height="9.6" rx="2" />
+            <path d="M10.4 3.6v3.6M13.6 3.6v3.6M10.4 16.8v3.6M13.6 16.8v3.6M3.6 10.4h3.6M3.6 13.6h3.6M16.8 10.4h3.6M16.8 13.6h3.6" />
+          </svg>
+          <span class="settings-nav-label">模型后端</span>
+          <span class="settings-nav-alert" hidden></span>
+        </button>
+        <button class="settings-nav-item" type="button" role="tab" id="settings-tab-about" aria-selected="false" aria-controls="aboutCard" data-settings-tab="about" tabindex="-1">
+          <svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.4" />
+            <path d="M12 11.2v5" />
+            <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="settings-nav-label">关于</span>
+          <span class="settings-nav-alert" hidden></span>
+        </button>
+      </nav>
+
+      <div class="settings-content">
+      <section class="settings-section" id="scheduleCard" role="tabpanel" aria-labelledby="settings-tab-schedule" data-settings-section="schedule" data-settings-panel="schedule">
+        <div class="settings-section-head">
+          <div class="label">定时总结</div>
+          <div class="settings-section-meta" id="scheduleSectionMeta">加载定时状态…</div>
+        </div>
+        <p class="empty settings-section-desc">配置自动总结的数据源、频率和错过任务处理方式。</p>
+        <div class="status err" id="schedWarn" role="status" aria-live="polite" hidden></div>
+
+        <div class="sched-grid">
+          <div class="field">
+            <label><input type="checkbox" id="schedEnabled" aria-describedby="err-enabled" /> 启用定时总结</label>
+            <div class="field-err" id="err-enabled"></div>
+          </div>
+
+          <div class="field" role="group" aria-labelledby="schedModeLabel" aria-describedby="err-mode">
+            <span class="label" id="schedModeLabel">定时方式</span>
+            <div class="schedule-mode-options">
+              <label><input type="radio" name="schedMode" value="interval" /> 每 N 分钟</label>
+              <label><input type="radio" name="schedMode" value="daily" /> 每天钟点</label>
+            </div>
+            <div class="field-err" id="err-mode"></div>
+          </div>
+
+          <div class="field" id="fieldInterval">
+            <label class="label" for="schedInterval">间隔（分钟）</label>
+            <input type="number" id="schedInterval" min="1" step="1" aria-describedby="err-interval_minutes" />
+            <div class="field-err" id="err-interval_minutes"></div>
+          </div>
+
+          <div class="field" id="fieldTimes" role="group" aria-labelledby="schedTimesLabel" aria-describedby="err-times">
+            <span class="label" id="schedTimesLabel">每日时间点</span>
+            <div id="schedTimes"></div>
+            <button class="btn secondary" type="button" id="addTimeBtn">添加时间点</button>
+            <div class="field-err" id="err-times"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="schedSource">数据源</label>
+            <select id="schedSource" aria-describedby="err-source">
+              <option value="onebot">OneBot 消息库</option>
+              <option value="local">本地解密库</option>
+            </select>
+            <div class="field-err" id="err-source"></div>
+          </div>
+
+          <details class="field">
+            <summary>高级</summary>
+            <label>错过窗口容忍（秒）<input type="number" id="schedMisfire" min="0" step="1" aria-describedby="err-misfire_grace_seconds" /></label>
+            <div class="field-err" id="err-misfire_grace_seconds"></div>
+            <label><input type="checkbox" id="schedCatchUp" aria-describedby="err-catch_up" /> 启动时若刚错过计划时刻则补跑一次</label>
+            <div class="field-err" id="err-catch_up"></div>
+            <p class="empty">保存会覆盖 config.yaml（注释会丢失），原文件自动备份为 config.yaml.bak。</p>
+          </details>
+        </div>
+
+        <div class="row schedule-actions">
+          <button class="btn" type="button" id="schedSaveBtn">保存定时设置</button>
+          <span class="empty" id="schedNext">下次执行：-</span>
+          <span class="empty" id="schedLast">上次执行：-</span>
+        </div>
+        <div class="status" id="schedMsg" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-section prompt-card" id="promptCard" role="tabpanel" aria-labelledby="settings-tab-prompt" data-settings-section="prompt" data-settings-panel="prompt" hidden>
+        <div class="settings-section-head">
+          <div class="label">总结提示词</div>
+          <div class="settings-section-meta" id="promptSectionMeta">加载提示词…</div>
+        </div>
+        <p class="empty settings-section-desc">送进模型的指令。改完保存即刻生效，下一轮总结就按新的来。</p>
+        <div class="status err" id="promptErrors" role="status" aria-live="polite" hidden></div>
+        <div class="prompt-editor">
+          <label class="sr-only" for="promptText">总结提示词</label>
+          <textarea id="promptText" spellcheck="false" aria-describedby="promptHint"></textarea>
+        </div>
+        <p class="empty prompt-hint" id="promptHint">
+          必须包含 <code>{messages}</code>（聊天记录会填进来），否则模型没有任何原文可依据。
+          另有 <code>{group_name}</code>、<code>{group_id}</code> 可用；要输出字面量花括号请写
+          <code>{{</code> 和 <code>}}</code>。
+        </p>
+        <div class="row prompt-foot">
+          <span class="empty" id="promptState">-</span>
+          <span class="empty" id="promptCount">-</span>
+        </div>
+        <!-- 抽屉只有五百来像素宽，两个按钮跟标题挤一行就换行了；放到编辑框下面，
+             也正好挨着「有未保存的改动」那行字。 -->
+        <div class="row prompt-actions">
+          <button class="btn secondary compact" type="button" id="promptResetBtn">恢复默认</button>
+          <button class="btn compact" type="button" id="promptSaveBtn">保存提示词</button>
+        </div>
+        <div class="status" id="promptMsg" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-section" id="scopeCard" role="tabpanel" aria-labelledby="settings-tab-scope" data-settings-section="scope" data-settings-panel="scope" hidden>
+        <div class="settings-section-head">
+          <div class="label">摘要范围</div>
+          <div class="settings-section-meta" id="scopeSectionMeta">加载摘要范围…</div>
+        </div>
+        <p class="empty settings-section-desc">一轮总结要读多久的消息、每个群最多送多少条、少于多少条就跳过。</p>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label class="label" for="scopeLookback">回看窗口（小时）</label>
+            <input type="number" id="scopeLookback" min="1" step="1" aria-describedby="err-lookback_hours scopeLookbackHint" />
+            <p class="empty field-hint" id="scopeLookbackHint">页面上的库内消息、活跃群、账号榜也都按这个窗口统计。</p>
+            <div class="field-err" id="err-lookback_hours"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="scopeMaxMessages">每个群最多送入条数</label>
+            <input type="number" id="scopeMaxMessages" min="1" step="1" aria-describedby="err-max_messages_per_group scopeMaxHint" />
+            <p class="empty field-hint" id="scopeMaxHint">超出的旧消息不进模型。调大要看模型的上下文吃不吃得下。</p>
+            <div class="field-err" id="err-max_messages_per_group"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="scopeMinMessages">最少消息数门槛</label>
+            <input type="number" id="scopeMinMessages" min="0" step="1" aria-describedby="err-min_messages_to_summarize scopeMinHint" />
+            <p class="empty field-hint" id="scopeMinHint">窗口内不足这个条数的群直接跳过，省得为三句话生成一份摘要。</p>
+            <div class="field-err" id="err-min_messages_to_summarize"></div>
+          </div>
+        </div>
+
+        <div class="row settings-actions">
+          <button class="btn" type="button" id="scopeSaveBtn">保存摘要范围</button>
+        </div>
+        <div class="status" id="scopeMsg" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-section" id="llmCard" role="tabpanel" aria-labelledby="settings-tab-llm" data-settings-section="llm" data-settings-panel="llm" hidden>
+        <div class="settings-section-head">
+          <div class="label">模型后端</div>
+          <div class="settings-section-meta" id="llmSectionMeta">加载模型后端…</div>
+        </div>
+        <p class="empty settings-section-desc">用本机 Ollama 还是 OpenAI 兼容的云端 API。本机推理群聊内容不出这台电脑，云端门槛低但内容会上传第三方。</p>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label class="label" for="llmProvider">摘要后端</label>
+            <select id="llmProvider" aria-describedby="err-provider">
+              <option value="ollama">本地 Ollama（隐私优先）</option>
+              <option value="openai">云端 API（OpenAI 兼容）</option>
+            </select>
+            <div class="field-err" id="err-provider"></div>
+          </div>
+        </div>
+
+        <div class="settings-subsection" id="llmOllamaFields">
+          <div class="label">本地 Ollama</div>
+          <div class="settings-grid">
+            <div class="field">
+              <label class="label" for="llmOllamaUrl">地址</label>
+              <input type="url" id="llmOllamaUrl" spellcheck="false" aria-describedby="err-ollama_base_url" />
+              <div class="field-err" id="err-ollama_base_url"></div>
+            </div>
+            <div class="field">
+              <label class="label" for="llmOllamaModel">模型</label>
+              <input type="text" id="llmOllamaModel" list="llmModelOptions" spellcheck="false" aria-describedby="err-ollama_model" />
+              <datalist id="llmModelOptions"></datalist>
+              <div class="field-err" id="err-ollama_model"></div>
+            </div>
+            <div class="field">
+              <label class="label" for="llmOllamaTimeout">超时（秒）</label>
+              <input type="number" id="llmOllamaTimeout" min="5" step="1" aria-describedby="err-ollama_timeout_seconds" />
+              <div class="field-err" id="err-ollama_timeout_seconds"></div>
+            </div>
+          </div>
+          <div class="row settings-probe">
+            <button class="btn secondary compact" type="button" id="llmProbeBtn">检测 Ollama</button>
+            <p class="empty field-hint" id="llmProbeHint">检测上面这个地址上的 Ollama 装没装、起没起、模型拉没拉过。选本地后端却没启动 Ollama 时，总结会一个群都出不来。</p>
+          </div>
+          <div class="status" id="llmProbeMsg" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="settings-subsection" id="llmCloudFields">
+          <div class="label">云端 API</div>
+          <div class="settings-grid">
+            <div class="field">
+              <label class="label" for="llmCloudUrl">根地址</label>
+              <input type="url" id="llmCloudUrl" spellcheck="false" aria-describedby="err-openai_base_url" />
+              <div class="field-err" id="err-openai_base_url"></div>
+            </div>
+            <div class="field">
+              <label class="label" for="llmCloudModel">模型</label>
+              <input type="text" id="llmCloudModel" spellcheck="false" aria-describedby="err-openai_model" />
+              <div class="field-err" id="err-openai_model"></div>
+            </div>
+            <div class="field">
+              <label class="label" for="llmCloudTimeout">超时（秒）</label>
+              <input type="number" id="llmCloudTimeout" min="5" step="1" aria-describedby="err-openai_timeout_seconds" />
+              <div class="field-err" id="err-openai_timeout_seconds"></div>
+            </div>
+            <div class="field">
+              <label class="label" for="llmCloudKey">API Key</label>
+              <input type="password" id="llmCloudKey" autocomplete="off" spellcheck="false" aria-describedby="err-openai_api_key llmKeyState" />
+              <p class="empty field-hint" id="llmKeyState">加载中…</p>
+              <label class="field-check"><input type="checkbox" id="llmKeyClear" /> 清除已保存的 API Key</label>
+              <div class="field-err" id="err-openai_api_key"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row settings-actions">
+          <button class="btn" type="button" id="llmSaveBtn">保存模型后端</button>
+        </div>
+        <div class="status" id="llmMsg" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-section" id="aboutCard" role="tabpanel" aria-labelledby="settings-tab-about" data-settings-section="about" data-settings-panel="about" hidden>
+        <div class="settings-section-head">
+          <div class="label">关于</div>
+          <div class="settings-section-meta" id="aboutSectionMeta">加载中…</div>
+        </div>
+        <p class="empty settings-section-desc">版本，以及这台电脑上东西实际存在哪儿。这一页只读——改路径要连数据一起搬，得停下来手动做。</p>
+        <dl class="about-list" id="aboutList">
+          <div><dt>版本</dt><dd id="aboutVersion">-</dd></div>
+          <div><dt>当前账号</dt><dd id="aboutAccount">-</dd></div>
+          <div><dt>摘要后端</dt><dd id="aboutBackend">-</dd></div>
+          <div><dt>控制台地址</dt><dd id="aboutWeb">-</dd></div>
+          <div><dt>配置文件</dt><dd id="aboutConfigPath">-</dd></div>
+          <div><dt>报告目录</dt><dd id="aboutReportsDir">-</dd></div>
+          <div><dt>解密库目录</dt><dd id="aboutDecryptedDir">-</dd></div>
+          <div><dt>OneBot 消息库</dt><dd id="aboutOnebotDb">-</dd></div>
+        </dl>
+        <div class="status" id="aboutMsg" role="status" aria-live="polite"></div>
+      </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 放在页签面板外面：面板一 hidden 就是 display:none，里面的 dialog 连顶层都上不去。 -->
+  <dialog class="contact-dialog" id="contactDialog" aria-labelledby="contactDialogTitle">
+    <form method="dialog">
+      <div class="label" id="contactDialogTitle">用哪个查订单</div>
+      <p class="empty" id="contactDialogSubject"></p>
+      <div class="contact-dialog-options">
+        <button class="btn" type="submit" value="qq" id="contactPickQq">QQ 账号</button>
+        <button class="btn" type="submit" value="mail" id="contactPickMail">QQ 邮箱</button>
+      </div>
+      <div class="row contact-dialog-foot">
+        <button class="btn secondary compact" type="submit" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 删除确认：报告是磁盘上的文件，删了就没了，所有删除动作都先经这里。
+       与 contactDialog 同理放在页签面板外面。 -->
+  <dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmDialogTitle">
+    <form method="dialog">
+      <div class="label" id="confirmDialogTitle">确认删除</div>
+      <p class="empty" id="confirmDialogBody"></p>
+      <div class="row confirm-dialog-foot">
+        <button class="btn secondary compact" type="submit" value="cancel" autofocus>取消</button>
+        <button class="btn compact danger" type="submit" value="confirm" id="confirmDialogAccept">删除</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: https://ptlogin2.qq.com https://*.ptlogin2.qq.com; style-src 'self'; script-src 'self'; connect-src 'none'; form-action 'none'" />
+  <title>QQ 群聊摘要</title>
+  <link rel="stylesheet" href="app://renderer/app.css" />
+  <script type="module" src="app://renderer/app.js"></script>
+</head>
+<body>
+  <div id="localBanner" class="local-banner" hidden>
+    <p id="localBannerText" role="status" aria-live="polite"></p>
+    <button id="localRetryBtn" class="secondary" type="button">重试 NapCat</button>
+  </div>
+  <main>
+    <header class="brand">
+      <div class="mark" aria-hidden="true">Q</div>
+      <div><h1>QQ 群聊摘要</h1><p id="message" role="status" aria-live="polite">正在检查本机环境…</p></div>
+    </header>
+
+    <section id="setupPanel" class="panel" hidden>
+      <div class="panel-head">
+        <div><h2>首次启动</h2><p>选择数据源与摘要后端，配置只保存在此电脑。</p></div>
+        <button id="probeBtn" class="secondary" type="button">重新检测</button>
+      </div>
+
+      <div class="checks" aria-live="polite">
+        <div><span>QQ 客户端</span><strong id="qqCheck">检测中</strong></div>
+        <div><span>Ollama</span><strong id="ollamaCheck">检测中</strong></div>
+      </div>
+
+      <div class="fields">
+        <label>检测到的 QQ 账号
+          <select id="accountSelect"><option value="">手动输入 QQ 号</option></select>
+        </label>
+        <label>QQ 号
+          <input id="qqUin" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="例如 123456789" />
+        </label>
+        <label class="field-wide">数据源
+          <select id="dataSource">
+            <option value="local">本地扫库（推荐，免第二个号）</option>
+            <option value="onebot">NapCat 实时接入</option>
+          </select>
+          <small class="field-hint">本地扫库：解密你当前登录的 QQ，免第二个号、免扫码。NapCat 实时：需要一个与日常不同的 QQ 号扫码登录，能实时收群消息。</small>
+        </label>
+        <label class="field-wide">摘要模型后端
+          <select id="llmProvider">
+            <option value="ollama">本地 Ollama（推荐，隐私优先）</option>
+            <option value="openai">云端 API（OpenAI 兼容）</option>
+          </select>
+          <small class="field-hint">本地 Ollama：本机推理，群聊内容不出电脑，需已装 Ollama 并拉过模型。云端 API：填服务商 Key 即可，门槛最低，但群聊内容会上传第三方。</small>
+        </label>
+      </div>
+
+      <div id="ollamaFields" class="fields">
+        <label>Ollama 地址
+          <input id="ollamaUrl" type="url" value="http://127.0.0.1:11434" autocomplete="off" />
+        </label>
+        <label>模型
+          <input id="ollamaModel" list="modelOptions" value="qwen3:8b" autocomplete="off" />
+          <datalist id="modelOptions"></datalist>
+        </label>
+      </div>
+
+      <div id="cloudFields" class="fields" hidden>
+        <label class="field-wide">云端 API 地址
+          <input id="openaiBaseUrl" type="url" value="https://api.deepseek.com" autocomplete="off" />
+          <small class="field-hint">OpenAI 兼容服务商根地址，例如 DeepSeek、通义千问、Kimi、OpenAI。</small>
+        </label>
+        <label>API Key
+          <input id="openaiApiKey" type="password" autocomplete="off" placeholder="sk-…" />
+        </label>
+        <label>模型
+          <input id="openaiModel" value="deepseek-chat" autocomplete="off" />
+        </label>
+      </div>
+
+      <p id="setupError" class="error" role="alert"></p>
+      <div class="actions">
+        <button id="importBtn" class="secondary" type="button">导入旧配置与数据</button>
+        <button id="completeBtn" type="button">保存并继续</button>
+      </div>
+    </section>
+
+    <section id="statusPanel" class="panel status-panel">
+      <div id="loginPanel" class="login-panel" hidden>
+        <div class="login-media">
+          <img id="qrCode" alt="QQ 登录二维码" hidden />
+          <div id="loginSpinner" class="spinner" aria-hidden="true" hidden></div>
+        </div>
+        <div><h2>登录 QQ</h2><p id="loginHint">正在等待 NapCat…</p></div>
+      </div>
+      <dl>
+        <div><dt>运行时</dt><dd id="runtimeState">启动中</dd></div>
+        <div><dt>NapCat / OneBot</dt><dd id="onebotState">等待中</dd></div>
+      </dl>
+      <div id="recoveryActions" class="recovery-actions" hidden>
+        <button id="retryBtn" type="button" hidden>重试 NapCat</button>
+        <button id="refreshQrBtn" class="secondary" type="button" hidden>刷新二维码</button>
+      </div>
+      <p class="detail" id="detail"></p>
+    </section>
+  </main>
+</body>
+</html>

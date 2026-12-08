@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "python": "3.12.6",
+  "pyinstaller": "6.21.0",
+  "cyclonedx_bom": "7.3.1",
+  "node": "20.19.5",
+  "pnpm": "9.15.9",
+  "electron": "35.7.5",
+  "electron_builder": "26.0.12",
+  "platform": "windows",
+  "arch": "x64",
+  "target": "nsis"
+}

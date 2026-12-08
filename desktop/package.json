@@ -1,0 +1,99 @@
+{
+  "name": "qq-digest-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Secure Electron shell for QQ Group Digest",
+  "license": "MIT",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": "20.19.5"
+  },
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/desktop-logger.test.mjs test/electron-security.test.mjs test/package-config.test.mjs test/renderer-setup.test.mjs test/runtime-protocol.test.mjs test/runtime-readiness.test.mjs test/runtime-supervisor.test.mjs test/setup-coordinator.test.mjs test/setup-lifecycle.test.mjs test/ldxp-auto-query.test.mjs",
+    "check": "node --check src/main.mjs && node --check src/preload.cjs && node --check src/web-preload.cjs && node --check src/ipc-security.mjs && node --check src/desktop-logger.mjs && node --check src/runtime-protocol.mjs && node --check src/runtime-readiness.mjs && node --check src/runtime-supervisor.mjs && node --check src/setup-coordinator.mjs && node --check src/app-protocol.mjs && node --check src/ldxp-lookup.mjs && node --check src/ldxp-auto-query.mjs && node --check src/ldxp-waf.mjs && node --check src/ldxp-captcha-ocr.mjs && node --check src/ldxp-captcha-sign.mjs && node --check src/ldxp-inject.js && node --check src/renderer/app.js && node --check scripts/after-pack.cjs",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "@electron/fuses": "1.8.0",
+    "electron": "35.7.5",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.qqdigest.desktop",
+    "productName": "QQ Group Digest",
+    "executableName": "QQ Group Digest",
+    "asar": true,
+    "asarUnpack": [
+      "**/ldxp-captcha-ocr.py"
+    ],
+    "compression": "maximum",
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!test/**",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/sidecar/qq-digest",
+        "to": "sidecar",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../build/napcat-shell",
+        "to": "napcat",
+        "filter": ["**/*", "!node_modules/**"]
+      },
+      {
+        "from": "../build/napcat-shell/node_modules",
+        "to": "napcat/node_modules",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "licenses/QQ-Group-Digest-LICENSE.txt"
+      },
+      {
+        "from": "../third_party/napcat/LICENSE",
+        "to": "licenses/NapCat-LICENSE.txt"
+      },
+      {
+        "from": "../build/release-metadata",
+        "to": "release-metadata",
+        "filter": ["**/*"]
+      }
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "requestedExecutionLevel": "requireAdministrator",
+      "artifactName": "QQ-Group-Digest-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "directories": {
+      "output": "release"
+    },
+    "publish": null
+  }
+}

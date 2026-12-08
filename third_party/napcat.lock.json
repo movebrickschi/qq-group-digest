@@ -1,0 +1,44 @@
+{
+  "authorization": {
+    "evidence": "retained-private-by-project-owner",
+    "scope": [
+      "non-commercial-use",
+      "public-source-redistribution",
+      "source-build-and-integration",
+      "windows-installer-redistribution"
+    ],
+    "status": "confirmed-by-project-owner"
+  },
+  "build": {
+    "commands": [
+      "pnpm install --frozen-lockfile",
+      "pnpm --filter napcat-webui-frontend run build",
+      "pnpm run build:shell",
+      "pnpm --filter napcat-plugin-builtin run build"
+    ],
+    "node": "20.19.5",
+    "pnpm": "9.15.9"
+  },
+  "license": {
+    "commercial_use": false,
+    "name": "Limited Redistribution License for NapCat",
+    "path": "LICENSE",
+    "spdx": "LicenseRef-NapCat-Limited-Redistribution"
+  },
+  "name": "NapCatQQ",
+  "schema_version": 1,
+  "source": {
+    "file_count": 1003,
+    "path": "third_party/napcat",
+    "tree_sha256": "ea103bc2c6eedda3fda6be3b0a31a5849de54f408be2438ae3338a3f238e8595",
+    "unmodified": true
+  },
+  "upstream": {
+    "archive_sha256": "5b42bfa7f596b3f2355eb49371ddf4efa1bbba11a1646c8d83e9117a2d0dff60",
+    "commit": "63f06d4dd2bd25ba1d3cd056e183bfb2689a4f92",
+    "release_url": "https://github.com/NapNeko/NapCatQQ/releases/tag/v4.18.13",
+    "repository": "https://github.com/NapNeko/NapCatQQ.git",
+    "source_archive": "https://codeload.github.com/NapNeko/NapCatQQ/tar.gz/63f06d4dd2bd25ba1d3cd056e183bfb2689a4f92",
+    "tag": "v4.18.13"
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 创建 requirements-dev.txt、pytest.ini 与 tests/ 目录": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541293
+      },
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154555727
+      },
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785155504366
+      }
+    ],
+    "1.2 创建 tests/conftest.py：共用夹具与 hypothesis 生成器": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541475
+      },
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154556233
+      },
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785155504580
+      }
+    ],
+    "2.1 新建 qq_digest/schedule.py，实现 ScheduleConfig 与时间点解析/格式化": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541527
+      }
+    ],
+    "2.3 实现 validate_schedule（ScheduleValidator）": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541579
+      }
+    ],
+    "2.6 实现 to_yaml_section 与 to_api_payload（ScheduleFormatter）": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541645
+      }
+    ],
+    "2.7 扩展 AppConfig.schedule_raw 并实现 ScheduleConfigLoader": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541691
+      }
+    ],
+    "3. 检查点 — 纯函数层测试全绿": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541738
+      }
+    ],
+    "4.1 实现 write_schedule_section 与 ConfigWriteError": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541780
+      }
+    ],
+    "5.1 新建 qq_digest/jobs.py，实现 LastRunRecord、JobRunner 与 get_runner": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541824
+      }
+    ],
+    "6. 检查点 — 写回与闸门测试全绿": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541866
+      }
+    ],
+    "7.1 在 schedule.py 实现 SchedulerError 与 DigestScheduler": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541941
+      }
+    ],
+    "8.1 实现 next_run_at() 与 DigestScheduler.snapshot()": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154541988
+      }
+    ],
+    "8.3 实现 catch_up_due() 纯函数并接入 start()": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542026
+      }
+    ],
+    "8.5 注册 EVENT_JOB_MISSED 监听器输出错过日志": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542063
+      }
+    ],
+    "9. 检查点 — 调度层测试全绿": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542102
+      }
+    ],
+    "10.1 实现请求体读取与 do_PUT 路由": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542144
+      }
+    ],
+    "10.2 实现 _schedule_payload 与 GET /api/schedule": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542195
+      }
+    ],
+    "10.3 实现 PUT /api/schedule 处理链": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542242
+      }
+    ],
+    "10.4 重构 _status_payload / POST /api/digest 并扩展 start_web_server 签名": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542277
+      }
+    ],
+    "11.1 在 INDEX_HTML 插入定时设置卡片与样式": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542314
+      }
+    ],
+    "11.2 实现定时卡片的 JS 交互": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542360
+      }
+    ],
+    "11.3 在「开始总结」按钮旁显示当前数据源": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542399
+      }
+    ],
+    "12.1 web 子命令接入 JobRunner 与 DigestScheduler": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542442
+      }
+    ],
+    "12.2 onebot serve --with-digest 由 DigestScheduler 接管": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542479
+      }
+    ],
+    "12.3 serve 子命令保持原行为并加一行提示": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542517
+      }
+    ],
+    "13.1 config.example.yaml 追加 schedule 段落": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542557
+      }
+    ],
+    "13.2 .gitignore 追加 config.yaml.bak": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542601
+      }
+    ],
+    "13.3 README 补定时设置说明与配置写回提示": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542640
+      }
+    ],
+    "14. 人工验收检查项（**非编码任务，不由编码代理执行**）": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542680
+      }
+    ],
+    "15.1 逐项核对既有契约未被破坏": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542717
+      }
+    ],
+    "15.3 运行全量测试并清理": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785154542753
+      }
+    ],
+    "1. 建立测试设施与依赖清单": [
+      {
+        "executionId": "2e84f8e0-b2ec-469e-a28e-5b09634bc7c1",
+        "chatSessionId": "sess_e51ce389-a3b2-481c-9ee7-00b36703141c",
+        "timestamp": 1785155504615
+      }
+    ]
+  }
+}

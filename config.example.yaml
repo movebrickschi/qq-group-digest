@@ -1,0 +1,106 @@
+# QQ 账号目录名（Tencent Files 下的数字文件夹）
+qq_uin: "123456789"
+
+# 可选：手动指定 Tencent Files 根目录。留空则自动探测「文档」目录
+# tencent_files_dir: "F:/我的文档/Documents/Tencent Files"
+
+# 扫描间隔（分钟）。也可用环境变量 DIGEST_INTERVAL_MINUTES 覆盖
+scan_interval_minutes: 1440
+
+# 每次总结回看多久的消息（小时）
+lookback_hours: 24
+
+# 每个群最多送入模型的有效消息条数
+max_messages_per_group: 300
+
+# 群白名单：为空表示总结所有有有效消息的群；填写群号则只总结这些群
+group_whitelist: []
+
+# 最少有效消息数，少于此数的群跳过
+min_messages_to_summarize: 5
+
+# Ollama（本机推理后端）
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  model: "qwen3:8b"
+  timeout_seconds: 180
+
+# 摘要模型后端：ollama（本机推理，隐私优先）或 openai（OpenAI 兼容云端）
+# provider=ollama 时用上面的 ollama 段落；provider=openai 时用下面的 openai 段落
+# api_key 留空则读环境变量 QQ_DIGEST_LLM_API_KEY（优先取配置里的非空值）
+# 本段与上面的 ollama 段落都可在 Web 控制台设置抽屉的「模型后端」一节改，保存后写回本文件
+# （注意：与 schedule 同理，写回会丢失本文件的注释，写入前自动备份为 config.yaml.bak）
+llm:
+  provider: ollama
+  openai:
+    base_url: "https://api.deepseek.com"
+    api_key: ""
+    model: "deepseek-chat"
+    timeout_seconds: 180
+
+# 路径（CLI/Web 模式相对项目根目录；桌面模式相对 %LOCALAPPDATA%/QQDigest）
+paths:
+  decrypted_dir: "data/decrypted"
+  reports_dir: "data/reports"
+  state_file: "data/state.json"
+
+# 解密：需要 QQ 已登录。首次或密钥失效时会扫描 QQ 进程内存取密钥（只读，不注入）
+decrypt:
+  force: false
+  # 需要解密的库（相对 nt_db）
+  databases:
+    - nt_msg.db
+    - group_info.db
+    - profile_info.db
+
+# NapCat / OneBot v11（可选）。本地扫库与 OneBot 可并存。
+onebot:
+  enabled: false
+  # reverse_ws | ws
+  mode: reverse_ws
+  host: "127.0.0.1"
+  port: 8082
+  path: "/"
+  url: "ws://127.0.0.1:3001"
+  access_token: ""
+  enable_http_webhook: false
+  http_webhook_path: "/onebot/event"
+  # http_port: 8083
+  db_path: "data/onebot/messages.db"
+  digest_interval_minutes: 60
+
+# 本地 Web 控制台（点击总结）
+web:
+  host: "127.0.0.1"
+  port: 8090
+  open_browser: true
+
+# 总结提示词。可在 Web 控制台设置抽屉的「总结提示词」一节查看/修改，保存后写回本文件
+# 留空（或整段缺失）= 使用内置默认提示词，后续版本改进默认措辞时会自动跟上
+# 可用占位符：{group_name} {group_id} {messages}；其中 {messages} 必填，
+# 少了它模型收不到任何聊天记录，只会凭空编一份摘要
+# 字面量花括号写成 {{ 和 }}
+summary:
+  prompt: ""
+
+# 定时总结。可在 Web 控制台查看/修改，保存后写回本文件
+# 注意：本段落可被 Web 控制台改写，改写会丢失本文件的注释（写回前原文件自动备份为 config.yaml.bak）
+# 缺少本段落时等同于停用，间隔取 onebot.digest_interval_minutes
+# serve 子命令不读本段落（仍按 --interval / scan_interval_minutes）；web 与 onebot serve --with-digest 使用本段落
+schedule:
+  # 是否启用定时总结
+  enabled: false
+  # interval：每 N 分钟；daily：每天固定钟点
+  mode: interval
+  # mode=interval 时生效
+  interval_minutes: 60
+  # mode=daily 时生效，本地时区，HH:MM
+  times:
+    - "09:00"
+    - "21:00"
+  # onebot：读 OneBot 消息库；local：解密并扫本地 QQ 库
+  source: onebot
+  # 计划时刻迟到多少秒以内仍然执行，超过则跳过
+  misfire_grace_seconds: 300
+  # 进程启动时，若刚错过一个计划时刻是否补跑一次
+  catch_up: false

@@ -1,0 +1,15 @@
+/data/
+__pycache__/
+*.pyc
+.venv/
+venv/
+/.env
+config.yaml
+*.snap
+.DS_Store
+config.yaml.bak
+/build/
+/third_party/napcat/
+/desktop/node_modules/
+/desktop/dist/
+/desktop/release/

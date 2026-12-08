@@ -1,0 +1,1543 @@
+:root {
+  /* 配色照着应用图标取样：外圈是珊瑚粉 → 星紫 → 兰紫 → 湖青的糖果渐变，中间一颗奶白气泡。
+     纸面取渐变冲淡后的淡紫，卡片沿用气泡那支奶白——冷底衬暖卡，跟图标是同一种对比。 */
+  --bg: #f4f1f9;
+  --bg-rgb: 244, 241, 249;
+  --ink: #241c33;
+  --ink-rgb: 36, 28, 51;
+  --muted: #6c6480;
+  --card: #fffdf8;
+  --card-rgb: 255, 253, 248;
+  --line: #d9d1e6;
+  /* 图标里占比最大的是浅紫 #9580f5，但它托白字只有 3.1:1，按钮上的字会糊。压深两档
+     到 5.7:1，按钮、正文强调、状态提示才能共用同一支主色。--accent-2 取自兰紫。 */
+  --accent: #7b45d9;
+  --accent-rgb: 123, 69, 217;
+  --accent-2: #b93fa8;
+  --accent-ink: #fffdf8;
+  /* 警示与成功换成图标里的珊瑚红和薄荷绿，同样压到 4.8:1 以上才落地。 */
+  --warn: #cc3b46;
+  --warn-rgb: 204, 59, 70;
+  --ok: #177a4c;
+  --shadow: 0 10px 30px rgba(var(--ink-rgb), 0.08);
+  --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 动效节奏：所有交互共用同一组缓动，整个控制台的手感才是一体的。 */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font);
+  color: var(--ink);
+  /* 三团光按图标渐变的方位摆：珊瑚粉在左上、兰紫在右上、湖青在右下。透明度压到
+     十几个百分点，够让整页认得出是同一个图标，又不至于跟正文抢注意力。 */
+  background:
+    radial-gradient(1000px 480px at 6% -12%, #fd7e8924 0%, transparent 58%),
+    radial-gradient(880px 440px at 98% -8%, #c56bfa22 0%, transparent 55%),
+    radial-gradient(820px 460px at 86% 104%, #3ceade1f 0%, transparent 60%),
+    var(--bg);
+}
+/* Chromium's default bar is a 15px grey slab that reads as window chrome
+   rather than as part of the card it scrolls. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.2);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--ink-rgb), 0.34);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox has no pseudo-elements for this, and declaring the standard
+   properties unconditionally would send Chromium back to its own rendering. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(var(--ink-rgb), 0.3) transparent; }
+}
+main {
+  width: min(1720px, calc(100% - 44px));
+  margin: 0 auto;
+  padding: 26px 0 24px;
+  /* This is a window, not a document: the workspace stretches to the bottom
+     edge instead of stopping short and leaving a large screen half empty.
+     The height has to be definite rather than a minimum -- with only a minimum
+     the panels grow past the viewport on a long report and the page picks up a
+     second scrollbar outside the one already inside the report. */
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 关键帧：入场、点击反馈、状态提示 ----------
+   入场关键帧一律只写 from：隐式 to 取元素当下的计算值，动画收尾后 fill
+   不会把 transform 钉死，悬停位移才有得用。 */
+@keyframes fade-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes value-pop { 35% { transform: scale(1.18); color: var(--accent); } }
+@keyframes text-flash { from { opacity: .25; transform: translateY(3px); } }
+@keyframes ripple-out { to { transform: scale(1); opacity: 0; } }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes row-out { to { opacity: 0; transform: translateX(10px) scale(.97); } }
+@keyframes details-open { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes backdrop-out { to { opacity: 0; } }
+/* 抽屉从屏幕右缘推进来；离场是它的倒放，脚本等这段播完才真的 close()。 */
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes drawer-out { to { transform: translateX(100%); } }
+@keyframes badge-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); } 50% { box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.12); } }
+@keyframes alert-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--warn-rgb), 0); } 50% { box-shadow: 0 0 0 4px rgba(var(--warn-rgb), 0.18); } }
+@keyframes tab-pop { from { transform: scale(.97); } 60% { transform: scale(1.01); } }
+
+/* 状态文字被脚本改写时打一个轻脉冲，视线自然落到变化处（脚本加 .flash）。 */
+.flash { animation: text-flash .45s var(--ease-out); }
+
+/* 页面骨架依次入场。每条入场声明都并进各自那一条既有规则里，不另起同名规则：
+   同一个选择器出现两次，读样式的人和按选择器取规则的测试都会只看到其中一半。
+   下面几条只调延时，选择器与既有规则不重名。
+   任务状态行不参与入场：给它加规则就得带上 id 才排得进顺序，而那条 id 规则
+   会盖过 .flash，状态每次变化时的脉冲就再也不播了——那才是这行字的主要反馈。 */
+.grid .card:nth-child(1) { animation-delay: .1s; }
+.grid .card:nth-child(2) { animation-delay: .16s; }
+.grid .card:nth-child(3) { animation-delay: .22s; }
+
+header h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  letter-spacing: -0.02em;
+}
+header p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 18px;
+  animation: fade-rise .5s var(--ease-out) both;
+}
+/* hero 是两端对齐的，徽章必须跟标题包在一起，否则会被挤到按钮那一列去。 */
+.hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 8px;
+}
+.hero-title h1 { margin: 0; }
+/* 当前账号徽章：控制台里每个数字都属于某一个 QQ，这枚说明是哪一个。 */
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 15px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: transform .3s var(--ease-out), border-color .3s ease, box-shadow .3s ease;
+}
+.account-badge:hover {
+  transform: translateY(-1px);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  box-shadow: 0 12px 28px rgba(var(--ink-rgb), 0.11);
+}
+/* 控制台里唯一一处圆形色块，顺手当作图标的缩影：同一段紫到兰紫的渐变。
+   未配号时下面的 .is-unset 会用纯色警示覆盖整条 background。 */
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: var(--accent-ink);
+  font-size: .95rem;
+  font-weight: 700;
+}
+.account-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.account-label {
+  font-size: .7rem;
+  color: var(--muted);
+  letter-spacing: .05em;
+}
+/* 等宽数字：两个号码位数一样时，错一位靠字形对齐才看得出来。 */
+.account-uin {
+  font-size: .98rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+/* config.yaml 里没配 qq_uin：本地扫库源此时根本跑不起来，得一眼看出不对劲。 */
+.account-badge.is-unset { border-color: rgba(var(--warn-rgb), 0.4); }
+.account-badge.is-unset .account-avatar { background: var(--warn); }
+.account-badge.is-unset .account-uin { color: var(--warn); }
+.btn {
+  appearance: none;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 22px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  /* 图标里紫和兰紫是挨着的两格，主按钮就按同一段渐变走；两端都在 4.8:1 以上，
+     白字从头到尾都读得清。次要按钮下面会把 background 整条改掉，不受影响。 */
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--accent-ink);
+  box-shadow: var(--shadow);
+  transition: transform .22s var(--ease-spring), box-shadow .25s ease, filter .2s ease, opacity .15s ease;
+}
+/* 悬停时一道柔光扫过；忙碌指示环占用了 ::after，所以扫光放 ::before。 */
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.22) 50%, transparent 60%);
+  transform: translateX(-130%);
+  transition: transform .55s ease;
+  pointer-events: none;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(var(--accent-rgb), 0.22); filter: brightness(1.04); }
+.btn:hover::before { transform: translateX(130%); }
+.btn:active { transform: translateY(0) scale(.97); }
+.btn:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.28); outline-offset: 2px; }
+.btn:disabled {
+  opacity: .55;
+  cursor: wait;
+  transform: none;
+  filter: none;
+}
+/* 点击涟漪：脚本注入的 span，从按下点扩散后消散；坐标经 CSSOM 写入变量。 */
+.ripple {
+  position: absolute;
+  left: var(--ripple-x, 50%);
+  top: var(--ripple-y, 50%);
+  width: var(--ripple-size, 120px);
+  height: var(--ripple-size, 120px);
+  margin: calc(var(--ripple-size, 120px) / -2) 0 0 calc(var(--ripple-size, 120px) / -2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple-out .55s var(--ease-out) forwards;
+  z-index: -1;
+}
+.btn.secondary .ripple,
+.workspace-tab .ripple,
+.sort-option .ripple,
+.history-item .ripple { background: rgba(var(--accent-rgb), 0.14); }
+/* 变淡只说明「现在不能点」，转圈才说明「点到了、还在跑」，用户才不会重复点。 */
+.btn.is-busy::after {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-left: 9px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: qqd-spin .9s linear infinite;
+}
+@keyframes qqd-spin { to { transform: rotate(1turn); } }
+.btn.secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+/* 一排全是文字按钮时，带图标的那个才认得出来是入口而不是又一个动作。 */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-btn .icon { flex: 0 0 auto; }
+/* 只有图标的按钮（抽屉右上角那个叉）：不占按钮的分量，但点击区仍有 34px。 */
+.icon-btn.ghost {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .2s var(--ease-out);
+}
+.icon-btn.ghost:hover {
+  color: var(--ink);
+  background: rgba(var(--ink-rgb), 0.05);
+  border-color: var(--line);
+}
+.icon-btn.ghost:active { transform: scale(.94); }
+.icon-btn.ghost:focus-visible {
+  outline: 3px solid rgba(var(--accent-rgb), 0.24);
+  outline-offset: 2px;
+}
+/* 抽屉关着时，配置报错在页面上一点都看不见；入口按钮上点一颗红点把人叫回来。 */
+.settings-alert {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  animation: alert-breathe 2.2s ease-in-out infinite;
+}
+.settings-alert[hidden] { display: none; }
+.btn.secondary::before { background: linear-gradient(105deg, transparent 40%, rgba(var(--accent-rgb), 0.08) 50%, transparent 60%); }
+.btn.secondary:hover { box-shadow: 0 10px 24px rgba(var(--ink-rgb), 0.1); border-color: var(--accent); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+@media (max-width: 720px) {
+  .grid { grid-template-columns: 1fr; }
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  transition: box-shadow .3s ease, border-color .3s ease, transform .3s var(--ease-out);
+}
+.card:hover { box-shadow: 0 14px 36px rgba(var(--ink-rgb), 0.11); }
+.card .label {
+  color: var(--muted);
+  font-size: .9rem;
+  margin-bottom: 6px;
+}
+.card .value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: inline-block;
+  transition: color .3s ease;
+}
+/* 统计数字变化时弹一下（脚本加 .pop）。 */
+.card .value.pop { animation: value-pop .5s var(--ease-spring); }
+/* A card holding one number is mostly air once it is 500px wide, so the label
+   and the value share a line rather than stacking. And they sit next to each
+   other rather than at opposite ends: with space-between on a 1720px console
+   each card is ~550px and the eye has to jump half a card to pair them up. */
+.grid .card {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 18px;
+  animation: fade-rise .5s var(--ease-out) both;
+}
+.grid .card:hover { transform: translateY(-2px); border-color: rgba(var(--accent-rgb), 0.35); }
+.grid .card .label { margin-bottom: 0; }
+.grid .card .value { font-size: 1.4rem; }
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.hero-actions { margin: 0; }
+.digest-source {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: .85rem;
+}
+.status {
+  min-height: 1.4em;
+  color: var(--muted);
+  margin-bottom: 10px;
+  transition: color .3s ease;
+}
+.status.ok { color: var(--ok); }
+.status.err { color: var(--warn); }
+.status.run { color: var(--accent); }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .95rem;
+  animation: fade-rise .4s var(--ease-out) both;
+}
+th, td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th { color: var(--muted); font-weight: 600; }
+tbody tr { transition: background .2s ease; }
+tbody tr:hover { background: rgba(var(--accent-rgb), 0.05); }
+.report {
+  line-height: 1.75;
+  font-size: .98rem;
+  margin: 0;
+  animation: fade-rise .45s var(--ease-out) both;
+  /* 摘要里全是不带空格的长链接，没有断点就会把整列撑开。 */
+  overflow-wrap: anywhere;
+}
+/* 报告面板在宽屏上有一千三百像素，一行排得下八十多个汉字，读到行尾再回来就找不着下一
+   行的行首了。正文锁一个阅读宽度；折叠卡片本身仍然占满，十几个群列下来才是齐的。 */
+.report > :not(details),
+.report .group-body > * {
+  max-width: 46em;
+}
+.report h1 {
+  margin: 0 0 .6em;
+  font-size: 1.35rem;
+}
+/* 模型写的 ### / #### 以前原样落进正文，一屏下来每一行都长一个样。中文光靠字号拉不开
+   层级，三级用一道分节线撑开距离，四级改用主色，让眼睛有地方落。 */
+.report h3 {
+  margin: 1.8em 0 .6em;
+  padding-top: .9em;
+  border-top: 1px solid var(--line);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.report h4 {
+  margin: 1.4em 0 .4em;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.report h5 {
+  margin: 1.1em 0 .3em;
+  font-size: .93rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.report h1:first-child,
+.report h3:first-child,
+.report h4:first-child,
+.report h5:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.report .meta {
+  color: var(--muted);
+  font-size: .88rem;
+  margin-bottom: 14px;
+}
+/* 生成时间、群号这类标注是给正文加的脚注，横排一行小字就够；竖着堆成项目符号列表会跟
+   摘要要点抢同一种视觉分量，卡片里第一个被看到的就成了群号。 */
+.report .meta ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report .meta li { margin: 0; }
+.report details.group {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffaf1;
+  margin: 10px 0;
+  overflow: hidden;
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.report details.group:hover { border-color: rgba(var(--accent-rgb), 0.4); box-shadow: 0 6px 18px rgba(var(--ink-rgb), 0.07); }
+.report details.group > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 14px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  transition: background .2s ease;
+}
+.report details.group > summary::-webkit-details-marker { display: none; }
+.report details.group > summary::before {
+  content: "▸";
+  color: var(--accent);
+  width: 1em;
+  transition: transform .25s var(--ease-spring);
+}
+.report details.group[open] > summary::before {
+  transform: rotate(90deg);
+}
+.report details.group > summary:hover {
+  background: rgba(var(--accent-rgb), 0.06);
+}
+/* 展开时正文淡入下滑，收起是瞬时的——收起动画只会拖住想赶紧扫下一个群的人。 */
+.report details.group[open] > .group-body { animation: details-open .32s var(--ease-out); }
+.report .group-body {
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--line);
+}
+.report ul,
+.report ol {
+  margin: .5em 0 .9em;
+  padding-left: 1.45em;
+}
+.report li { margin: .35em 0; }
+.report li > ul,
+.report li > ol { margin: .3em 0 .1em; }
+.report p { margin: .6em 0; }
+/* 行首粗体是模型输出里唯一稳定的字段名（一句话主题 / 要点 / 待办 / 链接），
+   给它一点颜色，扫一眼就知道每段讲的是什么。 */
+.report p > strong:first-child { color: var(--accent); }
+.report code {
+  background: rgba(var(--accent-rgb), 0.09);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.empty { color: var(--muted); }
+.btn.compact {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: .88rem;
+  white-space: nowrap;
+}
+.workspace-tabs {
+  position: sticky;
+  top: 10px;
+  z-index: 10;
+  display: grid;
+  /* Count-agnostic: a fixed column count leaves the last tab stranded on a row
+     of its own the moment one is added. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(var(--bg-rgb), 0.9);
+  box-shadow: 0 8px 24px rgba(var(--ink-rgb), 0.08);
+  backdrop-filter: blur(12px);
+  animation: fade-rise .5s var(--ease-out) .26s both;
+}
+.workspace-tab {
+  appearance: none;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding: 10px 12px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s var(--ease-out), box-shadow .25s ease;
+}
+.workspace-tab:hover {
+  color: var(--ink);
+  background: rgba(var(--card-rgb), 0.65);
+  transform: translateY(-1px);
+}
+.workspace-tab:active { transform: translateY(0) scale(.98); }
+.workspace-tab.active {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: 0 4px 12px rgba(var(--ink-rgb), 0.07);
+  animation: tab-pop .3s var(--ease-spring);
+}
+.workspace-tab.is-running .tab-meta {
+  color: var(--accent);
+  font-weight: 650;
+}
+/* 跑任务时页签点一颗呼吸灯，切到别的页签也知道后台还有活。 */
+.workspace-tab.is-running .tab-title::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: badge-breathe 1.6s ease-in-out infinite;
+}
+.workspace-tab.has-error .tab-meta {
+  color: var(--warn);
+  font-weight: 650;
+}
+.workspace-tab:focus-visible {
+  outline: 3px solid rgba(var(--accent-rgb), 0.24);
+  outline-offset: 1px;
+}
+.tab-title {
+  display: block;
+  font-weight: 700;
+}
+.tab-meta {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color .3s ease;
+}
+/* The active panel owns whatever height is left below the tabs; without this
+   chain each panel sizes to its content and the rest of the window is blank. */
+.workspace-panels {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.workspace-panel {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  animation: panel-enter .3s var(--ease-out);
+}
+.workspace-panel[hidden] { display: none; }
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(8px) scale(.995); }
+  to { opacity: 1; transform: none; }
+}
+.groups-card {
+  flex: 1 1 auto;
+  /* Low enough that the window's own 620px minimum still fits the workspace
+     without spilling into a page scrollbar. */
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+}
+.groups-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.accounts-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  /* Same reason as .history-workspace: the row must be allowed to shrink, or
+     the table sizes to its content and scrolls the page instead of itself. */
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+@media (max-width: 900px) {
+  .accounts-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+.accounts-panel {
+  min-width: 0;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+}
+.accounts-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.accounts-actions {
+  margin: 0;
+  align-items: center;
+  justify-content: flex-end;
+}
+.sort-switch {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(var(--ink-rgb), 0.04);
+}
+.sort-option {
+  appearance: none;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .85rem;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .22s ease, color .22s ease, box-shadow .22s ease;
+}
+.sort-option:hover { color: var(--ink); }
+.sort-option:active { transform: scale(.96); }
+.sort-option.active {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(var(--ink-rgb), .12);
+  animation: tab-pop .3s var(--ease-spring);
+}
+.rank-index {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  width: 3ch;
+}
+.sender-name { font-weight: 600; }
+.sender-id {
+  display: block;
+  color: var(--muted);
+  font-size: .82rem;
+}
+/* 一行四十个号，做成按钮样式就是四十个色块；留成文字、悬停才提示可点。 */
+button.sender-pick {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  transition: color .2s ease, text-underline-offset .2s ease;
+}
+button.sender-pick:hover,
+button.sender-pick:focus-visible {
+  color: var(--accent);
+  text-decoration-style: solid;
+  text-underline-offset: 4px;
+}
+.contact-dialog {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  max-width: 380px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.contact-dialog[open] { animation: dialog-in .32s var(--ease-spring) both; }
+.contact-dialog::backdrop { background: rgba(var(--ink-rgb), .45); animation: backdrop-in .3s ease both; }
+.contact-dialog .empty { margin: 0 0 16px; }
+/* 两个选项等宽竖排：账号和邮箱没有主次，横排会让长的那个先被读到。 */
+.contact-dialog-options {
+  display: grid;
+  gap: 8px;
+}
+.contact-dialog-options .btn { width: 100%; }
+.contact-dialog-foot {
+  margin: 14px 0 0;
+  justify-content: flex-end;
+}
+/* 删除确认框：壳子与 contactDialog 同一套；确认键染警示色——这里唯一的
+   主动作是毁灭性的，不能长得跟普通主按钮一个样。取消带 autofocus，
+   回车默认落在安全的那边。 */
+.confirm-dialog {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 22px;
+  max-width: 380px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.confirm-dialog[open] { animation: dialog-in .32s var(--ease-spring) both; }
+.confirm-dialog::backdrop { background: rgba(var(--ink-rgb), .45); animation: backdrop-in .3s ease both; }
+.confirm-dialog .empty { margin: 8px 0 0; line-height: 1.6; }
+.confirm-dialog-foot {
+  margin: 16px 0 0;
+  justify-content: flex-end;
+}
+.btn.danger { background: linear-gradient(135deg, var(--warn), #a92f38); }
+.btn.danger:hover { box-shadow: 0 14px 34px rgba(var(--warn-rgb), 0.25); }
+.btn.danger:focus-visible { outline: 3px solid rgba(var(--warn-rgb), 0.3); }
+/* The lookup card holds a button and two lines; stretched to the full row it
+   would be mostly air next to a table of forty names. */
+.lookup-panel {
+  align-self: start;
+  min-width: 0;
+}
+.lookup-panel .btn { width: 100%; }
+.lookup-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.7;
+}
+/* ---------------- 设置抽屉 ----------------
+   用 <dialog> 而不是自己搭一层浮层：顶层、backdrop、Esc、焦点圈都是浏览器给的，
+   自己实现要把这四样重写一遍还容易漏掉键盘。 */
+.settings-drawer {
+  /* 贴右满高。UA 默认样式是 margin:auto 加一个留边的 max-height，两条都得盖掉，
+     否则抽屉会浮在屏幕正中间。 */
+  inset: 0 0 0 auto;
+  margin: 0;
+  /* 左边一列分类占掉 178px，剩下的要放得下「每日时间点」那种一行两控件的字段。 */
+  width: min(720px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 18px 0 0 18px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: -20px 0 50px rgba(var(--ink-rgb), 0.18);
+  overflow: hidden;
+}
+/* display 只写在 [open] 上：写进上面那条就会盖掉 UA 的
+   dialog:not([open]) { display: none }，抽屉关着也一直挡在右边。 */
+.settings-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: drawer-in .34s var(--ease-out);
+}
+.settings-drawer::backdrop {
+  background: rgba(var(--ink-rgb), .45);
+  animation: backdrop-in .3s ease both;
+}
+/* 关闭要先播完离场再 close()（脚本挂 .is-closing 等 animationend）；
+   这两条必须排在 [open] 后面才盖得住它的入场动画。 */
+.settings-drawer.is-closing { animation: drawer-out .24s ease-in forwards; }
+.settings-drawer.is-closing::backdrop { animation: backdrop-out .24s ease both; }
+.settings-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-drawer-title {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+.settings-drawer-head .empty {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+/* 左边一列分类，右边只显示选中的那一节。 */
+.settings-drawer-body {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 10px 18px;
+  border-right: 1px solid var(--line);
+  background: rgba(var(--ink-rgb), 0.02);
+  scrollbar-gutter: stable;
+}
+.settings-nav-item {
+  appearance: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: .93rem;
+  text-align: left;
+  cursor: pointer;
+  transition: color .2s ease, background .2s ease, border-color .2s ease;
+}
+.settings-nav-item .icon { flex: 0 0 auto; opacity: .85; }
+.settings-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-nav-item:hover { color: var(--ink); background: rgba(var(--card-rgb), 0.8); }
+.settings-nav-item.active {
+  color: var(--accent);
+  font-weight: 700;
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.18);
+}
+.settings-nav-item.active .icon { opacity: 1; }
+.settings-nav-item:focus-visible {
+  outline: 3px solid rgba(var(--accent-rgb), 0.24);
+  outline-offset: 1px;
+}
+/* 出错的那一类在导航上点一颗红点；用户可能正停在另一类上。 */
+.settings-nav-alert {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.settings-nav-alert[hidden] { display: none; }
+.settings-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 22px;
+  scrollbar-gutter: stable;
+}
+/* 一次只显示一节，所以它不再需要卡片外框——右边整块就是这一节。 */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  animation: fade-rise .34s var(--ease-out);
+}
+.settings-section[hidden] { display: none; }
+/* .label 的底样式挂在 .card 下面，抽屉里的节不是 .card，字段标签会跟着变大变黑。 */
+.settings-section .label {
+  color: var(--muted);
+  font-size: .9rem;
+  margin-bottom: 6px;
+}
+/* 字段竖着排一列：抽屉右侧只有四百多像素，两列会把「每日时间点」这种带按钮的
+   字段挤成两行。 */
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.settings-grid .field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.settings-grid input[type="number"],
+.settings-grid input[type="text"],
+.settings-grid input[type="url"],
+.settings-grid input[type="password"],
+.settings-grid select {
+  width: 100%;
+  max-width: 340px;
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+.settings-grid input:hover,
+.settings-grid select:hover { border-color: rgba(var(--accent-rgb), 0.4); }
+.settings-grid input:focus-visible,
+.settings-grid select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.1);
+}
+.settings-grid input[type="number"] { max-width: 10em; }
+.field-hint {
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.55;
+}
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.field-check input[type="checkbox"] { accent-color: var(--accent); }
+/* 后端各自的一组字段：分组线比再套一层卡片轻，抽屉里不至于层层套框。 */
+.settings-subsection {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.settings-subsection > .label {
+  color: var(--ink);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.settings-subsection[hidden] { display: none; }
+.settings-actions {
+  margin: 18px 0 0;
+  align-items: center;
+}
+/* 检测按钮与它的说明并排：说明得跟按钮同一行才看得出是在讲这个按钮，
+   而窄屏下 .row 的 flex-wrap 会让它自己掉到下一行。 */
+.settings-probe {
+  margin: 14px 0 4px;
+  align-items: center;
+}
+.settings-probe .field-hint {
+  flex: 1 1 16em;
+  min-width: 0;
+}
+/* 只读信息：名字一列、值一列，值可能是很长的绝对路径。 */
+.about-list {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.about-list > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.about-list dt {
+  color: var(--muted);
+  font-size: .85rem;
+}
+.about-list dd {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.settings-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settings-section-head .label {
+  margin-bottom: 0;
+  color: var(--ink);
+  font-size: .98rem;
+  font-weight: 700;
+}
+.settings-section-meta {
+  color: var(--muted);
+  font-size: .8rem;
+  transition: color .3s ease;
+}
+/* 磁盘上的配置有毛病：本节标题旁转成警示色，同一时刻左侧导航与入口按钮上的
+   红点也亮着——用户可能正停在别的分类上，甚至压根没打开抽屉。 */
+.settings-section.has-error .settings-section-meta {
+  color: var(--warn);
+  font-weight: 650;
+}
+.settings-section-desc {
+  margin: 6px 0 12px;
+  font-size: .85rem;
+  line-height: 1.6;
+}
+/* 抽屉宽五百多，定时那两列会把「每日时间点」挤成两行，一列到底反而顺。 */
+.settings-drawer .sched-grid { grid-template-columns: 1fr; }
+/* 一行塞不下按钮加两句时间，让时间各占一整行，别在按钮旁边挤成半截。 */
+.schedule-actions #schedNext,
+.schedule-actions #schedLast {
+  flex-basis: 100%;
+  font-size: .85rem;
+}
+.prompt-card {
+  display: flex;
+  flex-direction: column;
+}
+.prompt-actions {
+  margin: 12px 0 0;
+  justify-content: flex-end;
+}
+.prompt-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.prompt-editor textarea {
+  flex: 1 1 auto;
+  min-height: 220px;
+  /* 抽屉里这个框不再撑满一整屏，提示词又长短不一，纵向留给用户自己拉；
+     横向仍然锁死，拉宽只会顶开抽屉。 */
+  resize: vertical;
+  font: inherit;
+  font-size: .95rem;
+  line-height: 1.7;
+  color: inherit;
+  background: #fbf8f1;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  transition: border-color .22s ease, box-shadow .22s ease, background .22s ease;
+}
+.prompt-editor textarea:hover { border-color: rgba(var(--accent-rgb), 0.4); }
+.prompt-editor textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.1);
+  background: var(--card);
+}
+.prompt-hint {
+  margin: 10px 0 0;
+  font-size: .85rem;
+  line-height: 1.7;
+}
+.prompt-hint code {
+  background: rgba(var(--accent-rgb), 0.09);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.prompt-foot {
+  justify-content: space-between;
+  margin: 10px 0 0;
+  font-size: .85rem;
+}
+#promptErrors ul {
+  margin: 4px 0 0;
+  padding-left: 1.25em;
+}
+/* Reachable by a screen reader, absent for everyone else: the textarea needs a
+   name, but a visible one would repeat the card heading right above it. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.history-workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  /* minmax(0, 1fr) rather than the default auto row: the row has to be allowed
+     to shrink, otherwise the panels size to their content and scroll the page
+     instead of scrolling inside themselves. */
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 0;
+}
+.history-panel,
+.report-panel {
+  min-width: 0;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+}
+.history-head,
+.report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  margin-bottom: 12px;
+}
+.history-head .label,
+.report-head .label { margin-bottom: 4px; }
+.history-list {
+  display: grid;
+  /* 条目为了点击涟漪带了 overflow: hidden，这会把 grid item 的自动最小尺寸从
+     min-content 变成 0。历史一多，轨道就被压扁到二十几像素，两行文字挤成一团。
+     轨道高度只由内容决定，不参与容器的空间分配；列表照旧靠自己滚。 */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+/* 两百多份记录平铺成流水，找某一天只能挨个读时间戳。日期组是 <details>：
+   summary 既当吸顶分隔头（sticky 的包含块就是本组，滚过这一天自然被下一天
+   顶走），又当折叠开关；背景取卡片色，条目滑到它底下时不会透出来。 */
+.history-day-group { min-width: 0; }
+.history-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 2px 4px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+  letter-spacing: .02em;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  animation: row-in .38s var(--ease-out) both;
+  animation-delay: calc(min(var(--stagger-i, 0), 12) * 30ms);
+  transition: color .2s ease;
+}
+.history-day:hover { color: var(--ink); }
+.history-day:focus-visible {
+  outline: 3px solid rgba(var(--accent-rgb), 0.24);
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+.history-day::-webkit-details-marker { display: none; }
+/* 展开指示沿用报告折叠卡那支箭头，整个控制台只认一种折叠语言。 */
+.history-day::before {
+  content: "▸";
+  width: 1em;
+  color: var(--accent);
+  transition: transform .25s var(--ease-spring);
+}
+.history-day-group[open] > .history-day::before { transform: rotate(90deg); }
+.history-day-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 整天删除跟条目上的垃圾桶同一套显隐规则；描到 .history-day 下面才盖得过
+   .icon-btn.ghost 自己的 transition 列表。 */
+.history-day .history-day-delete {
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+  transition: opacity .18s ease, color .2s ease, background .2s ease, border-color .2s ease, transform .2s var(--ease-out);
+}
+.history-day:hover .history-day-delete,
+.history-day:focus-within .history-day-delete { opacity: 1; }
+.history-day .history-day-delete:hover { color: var(--warn); }
+/* 没有悬停的设备上「悬停才显示」等于没有这个功能。 */
+@media (hover: none) {
+  .history-item .history-item-delete,
+  .history-day .history-day-delete { opacity: 1; }
+}
+.history-day-items {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+/* 与报告卡一致：展开淡入下滑，收起瞬时——收起动画只会拖住想接着扫下一天的人。 */
+.history-day-group[open] > .history-day-items {
+  animation: details-open .32s var(--ease-out);
+}
+/* 条目是 div 而不是一颗大按钮：主体（选择）和删除是两个并排的独立按钮，
+   按钮不能套按钮。外观、悬停位移、涟漪都留在容器上，行为在里面各管各的。 */
+.history-item {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fffaf1;
+  /* 列表整块重画，逐项错峰入场；脚本按序号写 --stagger-i。 */
+  animation: row-in .38s var(--ease-out) both;
+  animation-delay: calc(min(var(--stagger-i, 0), 12) * 30ms);
+  transition: border-color .22s ease, background .22s ease, transform .22s var(--ease-out), box-shadow .25s ease;
+}
+.history-item-select {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 6px 11px 12px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.history-item-select:focus-visible {
+  outline: 3px solid rgba(var(--accent-rgb), 0.24);
+  outline-offset: -3px;
+}
+/* 删除按钮平时收着——两百多条每条常驻一只垃圾桶，列表就成了刑场；
+   悬停或键盘焦点走到这一条时才亮出来。 */
+.history-item .history-item-delete {
+  width: 30px;
+  height: 30px;
+  margin-right: 6px;
+  opacity: 0;
+  transition: opacity .18s ease, color .2s ease, background .2s ease, border-color .2s ease, transform .2s var(--ease-out);
+}
+.history-item:hover .history-item-delete,
+.history-item:focus-within .history-item-delete { opacity: 1; }
+.history-item .history-item-delete:hover { color: var(--warn); }
+.history-item:hover {
+  border-color: var(--accent);
+  transform: translateX(3px);
+  box-shadow: 0 6px 16px rgba(var(--ink-rgb), 0.08);
+}
+.history-item:active { transform: translateX(3px) scale(.985); }
+.history-item.active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.history-item-main { min-width: 0; }
+.history-item-title { display: block; font-weight: 650; }
+.history-item-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.history-badge {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+  font-size: .78rem;
+  font-weight: 650;
+  animation: badge-breathe 2.8s ease-in-out infinite;
+}
+.report-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 5px;
+  scrollbar-gutter: stable;
+}
+/* 空报告占位。面板大半屏都空着时，一行灰字缩在左上角没人看见，行动按钮又远在
+   hero 上；文字和「开始总结」一起放到面板正中，视线落点就是动作入口。
+   min-height 吃满滚动容器的定高；窄屏下容器高度不定，百分比失效即退回顶部对齐。 */
+.report-empty {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 0;
+  text-align: center;
+}
+.report-empty .empty { margin: 0; }
+@media (max-width: 720px) {
+  .workspace-tabs {
+    display: flex;
+    top: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .workspace-tab {
+    flex: 0 0 min(70vw, 220px);
+    scroll-snap-align: start;
+  }
+  /* Narrow screens scroll the page instead: panels that each keep their own
+     scrollbar would trap the content in a sliver of viewport. */
+  main {
+    display: block;
+    height: auto;
+  }
+  .workspace-panels,
+  .workspace-panel { display: block; }
+  .groups-card {
+    flex: none;
+    min-height: 0;
+  }
+  /* 手机上抽屉直接占满屏：七百多像素在这里就是整个视口，留个圆角反而像没贴住。 */
+  .settings-drawer {
+    width: 100%;
+    border-left: 0;
+    border-radius: 0;
+  }
+  /* 窄屏放不下左边那一列，分类改成顶部一条横向滑轨。 */
+  .settings-drawer-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    scroll-snap-type: x proximity;
+  }
+  .settings-nav-item {
+    flex: 0 0 auto;
+    width: auto;
+    scroll-snap-align: start;
+  }
+  .settings-content { padding: 14px 16px 20px; }
+  .prompt-editor textarea { min-height: 45vh; }
+  .groups-table-scroll {
+    max-height: 65vh;
+    scrollbar-gutter: auto;
+  }
+  .history-workspace {
+    display: block;
+    flex: none;
+  }
+  .history-panel,
+  .report-panel { min-height: 0; }
+  .history-panel { margin-bottom: 12px; }
+  .history-list {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 0 7px;
+    scroll-snap-type: x proximity;
+    scrollbar-gutter: auto;
+  }
+  .history-item {
+    flex: 0 0 min(78vw, 280px);
+    scroll-snap-align: start;
+  }
+  /* 横向轨道里没有「吸顶」可言：日期组平摊成一段行内序列，胶囊是开关，
+     后面跟着这一天的卡片；收起的天只剩一枚胶囊。 */
+  .history-day-group {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .history-day {
+    position: static;
+    flex: 0 0 auto;
+    align-self: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(var(--ink-rgb), 0.05);
+  }
+  .history-day-items {
+    display: flex;
+    gap: 8px;
+    padding: 0;
+  }
+  .report-scroll {
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+/* 定时设置卡片沿用 .card / .label / .btn / .status 与既有 CSS 变量，
+   不引入任何前端库。 */
+.sched-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+@media (max-width: 720px) {
+  .sched-grid { grid-template-columns: 1fr; }
+}
+.sched-grid .field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sched-grid details.field {
+  display: block;
+  grid-column: 1 / -1;
+}
+.sched-grid details.field summary { cursor: pointer; color: var(--muted); transition: color .2s ease; }
+.sched-grid details.field summary:hover { color: var(--accent); }
+.sched-grid details.field[open] > label,
+.sched-grid details.field[open] > .field-err,
+.sched-grid details.field[open] > .empty { animation: details-open .3s var(--ease-out) both; }
+.sched-grid details.field label { display: block; margin: 10px 0 0; }
+.sched-grid label { font-size: .95rem; }
+/* 勾选框与单选点染上主色，点下去的一瞬也有系统自带的缩放反馈。 */
+#scheduleCard input[type="checkbox"],
+#scheduleCard input[type="radio"] {
+  accent-color: var(--accent);
+}
+.sched-grid input[type="number"],
+.sched-grid input[type="time"],
+.sched-grid select {
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+.sched-grid input[type="number"]:hover,
+.sched-grid input[type="time"]:hover,
+.sched-grid select:hover { border-color: rgba(var(--accent-rgb), 0.4); }
+.sched-grid input[type="number"]:focus-visible,
+.sched-grid input[type="time"]:focus-visible,
+.sched-grid select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.1);
+}
+.sched-grid input[type="number"] { width: 8em; }
+/* 模式切换靠 hidden 属性，它必须赢过上面几条 display 声明 */
+#scheduleCard [hidden] { display: none; }
+/* 切换定时方式时，露出来的那一半淡入下滑，别硬邦邦地跳出来。 */
+#fieldInterval:not([hidden]),
+#fieldTimes:not([hidden]) { animation: details-open .3s var(--ease-out); }
+.field-err {
+  color: var(--warn);
+  font-size: .85rem;
+  min-height: 1em;
+}
+.field-err:empty { min-height: 0; }
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  animation: row-in .3s var(--ease-out) both;
+}
+/* 删除先播离场再摘 DOM（脚本挂 .leaving 并等 animationend）。 */
+.time-row.leaving {
+  animation: row-out .22s ease-in forwards;
+  pointer-events: none;
+}
+.time-row .btn { padding: 6px 12px; border-radius: 10px; font-weight: 500; }
+.schedule-mode-options {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.schedule-actions { margin-top: 12px; }
+
+/* 降低动效偏好：动画与过渡压到近零时长；忙碌指示环保留但不再旋转。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .btn.is-busy::after { animation: none; }
+}

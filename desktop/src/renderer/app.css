@@ -1,0 +1,242 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #0c1017;
+  color: #edf3ff;
+  /* 与应用图标同源的品牌三色：珊瑚粉 → 星紫 → 湖青。 */
+  --coral: #ff8b93;
+  --violet: #8f7bff;
+  --teal: #3fd9c4;
+  --sky: #5aa5ff;
+  --accent: #7c6bff;
+  --accent-2: #4ea8ff;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+* { box-sizing: border-box; }
+/* Same bar as the console it hands over to, so the two surfaces do not read as
+   two different apps stacked in one window. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: #ffffff2e; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #ffffff4d; background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(720px 420px at 12% -6%, #ff8b9318, transparent 60%),
+    radial-gradient(760px 460px at 88% 0%, #3fd9c414, transparent 58%),
+    radial-gradient(circle at 50% 20%, #18243a, #0c1017 62%);
+}
+main { width: min(760px, calc(100vw - 48px)); padding: 38px 0; animation: rise-in .55s var(--ease-out) both; }
+
+/* ---------- 入场与通用动效 ----------
+   入场关键帧一律只写 from：隐式 to 取元素当下的计算值，动画收尾后 fill
+   不会把 transform 钉死，悬停位移才有得用。 */
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes pop-in { 0% { opacity: 0; transform: scale(.82); } 60% { opacity: 1; transform: scale(1.04); } }
+/* 漂浮走独立的 translate/rotate 属性，transform 整条留给悬停缩放。 */
+@keyframes float-soft { 50% { translate: 0 -5px; rotate: 2deg; } }
+@keyframes twinkle { 0%, 100% { opacity: .25; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(24deg); } }
+@keyframes text-flash { from { opacity: .2; transform: translateY(3px); } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes ripple-out { to { transform: scale(1); opacity: 0; } }
+@keyframes banner-drop { from { transform: translateY(-100%); } }
+@keyframes qr-in { from { opacity: 0; transform: scale(.86) rotate(-2deg); } }
+@keyframes glow-pulse { 0%, 100% { box-shadow: 0 18px 50px #8f7bff44; } 50% { box-shadow: 0 18px 62px #ff8b9355; } }
+
+/* 文本被脚本更新时打一个轻脉冲，视线自然落到变化处。 */
+.flash { animation: text-flash .45s var(--ease-out); }
+
+.brand { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 26px; }
+/* 品牌标与新图标同一套语言：渐变 squircle 气泡 + 闪星。 */
+.mark {
+  position: relative;
+  width: 64px; height: 64px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  border-radius: 22px;
+  background: linear-gradient(140deg, var(--coral) 0%, var(--violet) 52%, var(--teal) 100%);
+  color: #fffdf8;
+  font-size: 32px; font-weight: 750;
+  text-shadow: 0 2px 8px #00000033;
+  animation: pop-in .6s var(--ease-spring), float-soft 5.2s ease-in-out 1s infinite, glow-pulse 5.2s ease-in-out 1s infinite;
+  transition: transform .25s var(--ease-spring);
+}
+.mark:hover { transform: scale(1.08) rotate(-4deg); }
+.mark::before {
+  content: "";
+  position: absolute; inset: 3px;
+  border-radius: 19px;
+  background: linear-gradient(180deg, #ffffff3d, transparent 55%);
+  pointer-events: none;
+}
+.mark::after {
+  content: "✦";
+  position: absolute; top: -9px; right: -11px;
+  font-size: 19px; color: #ffd166;
+  text-shadow: 0 0 10px #ffd16688;
+  animation: twinkle 2.6s ease-in-out infinite;
+}
+h1, h2 { margin: 0; }
+h1 {
+  font-size: 27px;
+  background: linear-gradient(92deg, #ffe9ec, #d9d2ff 55%, #baf3e9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+h2 { font-size: 21px; }
+p { margin: 7px 0 0; color: #aebbd0; line-height: 1.55; }
+.panel {
+  padding: 24px;
+  border: 1px solid #2b374a;
+  border-radius: 18px;
+  background: #111925e8;
+  box-shadow: 0 18px 55px #0004;
+  animation: rise-in .5s var(--ease-out) .08s both;
+  transition: border-color .3s ease, box-shadow .3s ease;
+}
+.panel:hover { border-color: #39475d; box-shadow: 0 22px 60px #0005; }
+.panel + .panel { margin-top: 16px; }
+.panel-head, .actions, .checks div { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
+.checks div {
+  padding: 13px 15px;
+  border: 1px solid #2b374a;
+  border-radius: 12px;
+  background: #0d141f;
+  transition: transform .25s var(--ease-out), border-color .25s ease, background .25s ease;
+}
+.checks div:hover { transform: translateY(-2px); border-color: #8f7bff66; background: #101827; }
+.checks span { color: #8f9db3; }
+.checks strong { color: #bcd0ff; transition: color .3s ease; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.fields + .fields { margin-top: 16px; }
+/* 数据源 / 后端选择与云端地址跨满整行，说明文字才有地方展开。 */
+.field-wide { grid-column: 1 / -1; }
+.field-hint { color: #8f9db3; font-size: 12px; line-height: 1.5; font-weight: 400; }
+label { display: grid; gap: 7px; color: #c8d3e6; font-size: 14px; }
+input, select, button { font: inherit; }
+input, select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #39475d;
+  border-radius: 10px;
+  background: #0c131e;
+  color: #edf3ff;
+  outline: none;
+  transition: border-color .22s ease, box-shadow .22s ease, background .22s ease;
+}
+input:hover, select:hover { border-color: #4b5c78; }
+input:focus, select:focus { border-color: #8f7bff; box-shadow: 0 0 0 4px #8f7bff2b; background: #0e1624; }
+/* Chromium hides the datalist arrow until hover or focus, so a combobox reads
+   as a plain text box and its suggestions go unnoticed. */
+input[list]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; transition: opacity .2s ease; }
+input[list]:hover::-webkit-calendar-picker-indicator,
+input[list]:focus::-webkit-calendar-picker-indicator { opacity: 1; }
+button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 6px 18px #7c6bff33;
+  transition: transform .22s var(--ease-spring), box-shadow .25s ease, filter .2s ease, opacity .2s ease;
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 10px 26px #7c6bff55; filter: brightness(1.06); }
+button:active { transform: translateY(0) scale(.96); box-shadow: 0 4px 12px #7c6bff40; }
+button:focus-visible { outline: 3px solid #8f7bff66; outline-offset: 2px; }
+button.secondary { background: #26344a; color: #d9e5fa; box-shadow: 0 6px 16px #0003; }
+button.secondary:hover { box-shadow: 0 10px 22px #0005; filter: brightness(1.12); }
+button:disabled { cursor: wait; opacity: .55; transform: none; box-shadow: none; filter: none; }
+/* 点击涟漪：脚本注入的 span，从按下点扩散后消散。 */
+button .ripple {
+  position: absolute;
+  left: var(--ripple-x, 50%);
+  top: var(--ripple-y, 50%);
+  width: var(--ripple-size, 120px);
+  height: var(--ripple-size, 120px);
+  margin: calc(var(--ripple-size, 120px) / -2) 0 0 calc(var(--ripple-size, 120px) / -2);
+  border-radius: 50%;
+  background: #ffffff59;
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple-out .55s var(--ease-out) forwards;
+  z-index: -1;
+}
+/* A dimmed button only says "not now"; the ring says the click was taken and
+   something is still running, which is what stops a second click. */
+button.is-busy::after { content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 9px; vertical-align: -2px; border: 2px solid #ffffff55; border-top-color: currentColor; border-radius: 50%; animation: spin .9s linear infinite; }
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid #ccd8f033;
+  border-top-color: var(--violet);
+  border-right-color: var(--teal);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+.actions { margin-top: 20px; }
+.error, .detail { min-height: 24px; color: #ffb4a8; overflow-wrap: anywhere; }
+.status-panel dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 24px; padding: 7px 0; border-radius: 8px; transition: background .25s ease; }
+dl div:hover { background: #ffffff08; }
+dt { color: #8f9db3; }
+dd { margin: 0; font-weight: 650; transition: color .3s ease; }
+[hidden] { display: none !important; }
+@media (max-width: 660px) { .fields, .checks { grid-template-columns: 1fr; } .panel-head { align-items: flex-start; } }
+.login-panel { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #2b374a; animation: rise-in .5s var(--ease-out) both; }
+/* The spinner takes the code's exact footprint so confirming a scan does not
+   reflow the panel out from under the text the user is reading. */
+.login-media {
+  display: grid; place-items: center;
+  width: 156px; height: 156px; flex: 0 0 auto;
+  padding: 8px;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 10px 32px #0006, 0 0 0 1px #ffffff14;
+  transition: box-shadow .35s ease, transform .35s var(--ease-out);
+}
+.login-media:hover { transform: scale(1.02); }
+/* 等码期间外圈缓缓呼吸，告诉人「还在活着」。 */
+.login-media:has(.spinner:not([hidden])) { box-shadow: 0 10px 32px #0006, 0 0 0 4px #8f7bff33; }
+.login-panel img { width: 100%; height: 100%; object-fit: contain; animation: qr-in .45s var(--ease-spring) both; }
+.login-panel h2 { margin-bottom: 5px; }
+@media (max-width: 520px) { .login-panel { align-items: flex-start; flex-direction: column; } }
+.recovery-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+/* hidden 摘掉重新排版时补一段入场，恢复按钮不会凭空闪现。 */
+.recovery-actions button { animation: pop-in .4s var(--ease-spring); }
+/* Height must match LOCAL_MODE_BANNER_HEIGHT in main.mjs: the console is inset
+   by exactly this strip so the notice stays visible behind it. */
+.local-banner {
+  position: fixed; inset: 0 0 auto; z-index: 2;
+  display: flex; align-items: center; gap: 16px;
+  height: 68px; padding: 0 18px;
+  background: #4a3a12;
+  border-bottom: 1px solid #7a6320;
+  overflow: hidden;
+  animation: banner-drop .45s var(--ease-out) both;
+}
+.local-banner p { flex: 1; margin: 0; color: #ffe6a8; font-size: 14px; line-height: 1.5; }
+.local-banner button { flex: 0 0 auto; padding: 8px 14px; background: #6d5518; color: #ffeec2; box-shadow: none; }
+body.local-mode main { padding-top: 106px; }
+
+/* 降低动效偏好：所有动画与过渡压到近零时长，忙碌环、spinner 保持可见但不再旋转。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .spinner, button.is-busy::after { animation: none; }
+}
